@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>¡Bingo Matemático Infantil!</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka (tipografía súper amigable e infantil) -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti para celebrar el Bingo -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #FEF08A 0%, #BAE6FD 50%, #FBCFE8 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Botones estilo juguete 3D */
+        .btn-toy {
+            transition: all 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.2);
+        }
+        .btn-toy:active:not(:disabled) {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+        }
+        .btn-toy:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Casillas del cartón de Bingo */
+        .bingo-cell {
+            aspect-ratio: 1 / 1;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 #CBD5E1;
+        }
+        .bingo-cell:active {
+            transform: scale(0.94);
+        }
+        .bingo-cell.marked {
+            background: linear-gradient(135deg, #FDE047, #F59E0B) !important;
+            border-color: #D97706 !important;
+            box-shadow: 0 4px 0 #B45309;
+            transform: scale(0.97);
+        }
+
+        /* Animación de rebote suave */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Pulso para el botón gigante de Bingo */
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); box-shadow: 0 8px 0 #15803D, 0 0 20px rgba(34, 197, 94, 0.4); }
+            50% { transform: scale(1.03); box-shadow: 0 8px 0 #15803D, 0 0 35px rgba(34, 197, 94, 0.8); }
+        }
+        .btn-bingo-glow {
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- ENCABEZADO SUPERIOR -->
+    <header class="w-full max-w-4xl flex items-center justify-between bg-white/90 backdrop-blur-md px-4 py-3 rounded-3xl shadow-md border-4 border-white mb-4">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <span class="text-3xl sm:text-4xl">🎈</span>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-indigo-600 leading-tight">Bingo Matemático</h1>
+                <p class="text-xs sm:text-sm font-semibold text-slate-500">Sumas y Restas (1 al 15)</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button id="btnToggleSound" onclick="toggleSound()" class="bg-amber-100 hover:bg-amber-200 text-amber-700 p-2.5 rounded-2xl border-2 border-amber-300 font-bold text-lg transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btnGoHome" onclick="confirmLeaveRoom()" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 px-3 py-2 rounded-2xl border-2 border-rose-300 font-bold text-sm sm:text-base transition">
+                Salir 🚪
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="w-full max-w-4xl flex-1 flex flex-col items-center justify-center">
+
+        <!-- PANTALLA DE CARGA INICIAL -->
+        <section id="viewLoading" class="bg-white/95 p-8 rounded-3xl shadow-xl border-4 border-indigo-200 text-center max-w-md w-full">
+            <div class="text-6xl mb-4 animate-bounce">🎲</div>
+            <h2 class="text-2xl font-bold text-indigo-700 mb-2">Preparando el juego...</h2>
+            <p class="text-slate-500 font-medium">Conectando con la sala mágica</p>
+        </section>
+
+        <!-- PANTALLA 1: INICIO / SELECCIÓN DE MODO -->
+        <section id="viewHome" class="hidden w-full max-w-2xl flex flex-col gap-6 animate-pop">
+            <div class="bg-white/95 p-6 sm:p-8 rounded-3xl shadow-xl border-4 border-white text-center">
+                <div class="inline-block bg-yellow-100 text-yellow-800 px-4 py-1.5 rounded-full font-bold text-sm mb-3 border-2 border-yellow-300">
+                    ✨ ¡Aprende jugando con amigos! ✨
+                </div>
+                <h2 class="text-3xl sm:text-4xl font-bold text-slate-800 mb-2">¿Quién eres hoy?</h2>
+                <p class="text-slate-600 text-base sm:text-lg mb-6">Elige cómo vas a entrar a jugar:</p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <!-- Botón Modo Maestra / Anfitrión -->
+                    <button onclick="showHostSetup()" class="btn-toy bg-gradient-to-b from-indigo-500 to-indigo-600 text-white p-6 rounded-3xl border-4 border-indigo-300 flex flex-col items-center text-center group">
+                        <span class="text-6xl mb-3 group-hover:scale-110 transition-transform">👩‍🏫</span>
+                        <span class="text-2xl font-bold mb-1">Modo Maestra</span>
+                        <span class="text-indigo-100 text-sm font-medium">Crea una sala y canta las sumas y restas</span>
+                    </button>
+
+                    <!-- Botón Modo Niño / Jugador -->
+                    <button onclick="showPlayerSetup()" class="btn-toy bg-gradient-to-b from-emerald-400 to-emerald-500 text-white p-6 rounded-3xl border-4 border-emerald-200 flex flex-col items-center text-center group">
+                        <span class="text-6xl mb-3 group-hover:scale-110 transition-transform">🧒</span>
+                        <span class="text-2xl font-bold mb-1">Modo Niño</span>
+                        <span class="text-emerald-50 text-sm font-medium">Entra con el código y juega con tu cartón</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- PANTALLA 1B: CONFIGURAR SALA NIÑO (INGRESAR CÓDIGO Y NOMBRE) -->
+        <section id="viewPlayerSetup" class="hidden w-full max-w-md bg-white/95 p-6 sm:p-8 rounded-3xl shadow-xl border-4 border-emerald-300 animate-pop">
+            <div class="text-center mb-6">
+                <span class="text-5xl">🎒</span>
+                <h2 class="text-3xl font-bold text-emerald-700 mt-2">¡Hola, Jugador!</h2>
+                <p class="text-slate-500 font-medium">Pide el código de 4 letras a tu maestra</p>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-slate-700 font-bold mb-1.5 text-lg">1. Código de la Sala:</label>
+                    <input type="text" id="inputRoomCode" maxlength="4" placeholder="Ej: A4B2"
+                        class="w-full text-center text-3xl font-bold tracking-widest uppercase bg-slate-100 border-4 border-slate-300 focus:border-emerald-500 focus:bg-white rounded-2xl p-3 outline-none transition">
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 font-bold mb-1.5 text-lg">2. Tu Nombre:</label>
+                    <input type="text" id="inputPlayerName" maxlength="16" placeholder="Ej: Sofía"
+                        class="w-full text-center text-2xl font-bold bg-slate-100 border-4 border-slate-300 focus:border-emerald-500 focus:bg-white rounded-2xl p-3 outline-none transition">
+                </div>
+
+                <div>
+                    <label class="block text-slate-700 font-bold mb-1.5 text-lg">3. Elige tu Avatar:</label>
+                    <div id="avatarSelector" class="grid grid-cols-5 gap-2">
+                        <!-- Avatares generados por JS -->
+                    </div>
+                </div>
+
+                <div class="pt-3 flex gap-3">
+                    <button onclick="switchView('viewHome')" class="btn-toy flex-1 bg-slate-200 text-slate-700 font-bold py-4 rounded-2xl border-2 border-slate-300 text-lg">
+                        Volver
+                    </button>
+                    <button id="btnJoinRoom" onclick="joinRoomAsPlayer()" class="btn-toy flex-[2] bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-4 rounded-2xl border-4 border-emerald-300 text-xl">
+                        ¡Entrar a Jugar! 🚀
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- PANTALLA 2: MODO MAESTRA / ANFITRIÓN -->
+        <section id="viewHost" class="hidden w-full flex flex-col gap-4 animate-pop">
+            <!-- Barra de información de la sala -->
+            <div class="bg-indigo-600 text-white p-4 sm:p-5 rounded-3xl shadow-lg border-4 border-indigo-400 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <p class="text-indigo-200 text-xs sm:text-sm font-bold uppercase tracking-wider">Código de la Sala (Compártelo)</p>
+                    <div class="flex items-center gap-3 mt-1">
+                        <span id="hostRoomCodeDisplay" class="text-4xl sm:text-5xl font-black tracking-widest bg-white text-indigo-700 px-4 py-1 rounded-2xl shadow-inner">----</span>
+                        <button onclick="copyRoomCode()" class="bg-indigo-500 hover:bg-indigo-400 text-white px-3 py-2 rounded-xl font-bold text-sm border-2 border-indigo-300 transition">
+                            📋 Copiar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-700/80 px-4 py-2 rounded-2xl border-2 border-indigo-400 text-center">
+                        <span class="block text-xs text-indigo-200 font-bold">Niños Conectados</span>
+                        <span id="hostPlayerCount" class="text-2xl sm:text-3xl font-bold text-yellow-300">0 / 40</span>
+                    </div>
+                    <button onclick="resetGameByHost()" class="btn-toy bg-amber-400 hover:bg-amber-500 text-amber-950 font-bold px-4 py-3 rounded-2xl border-2 border-amber-200 text-sm sm:text-base">
+                        🔄 Nueva Partida
+                    </button>
+                </div>
+            </div>
+
+            <!-- Alerta de Ganadores en tiempo real -->
+            <div id="hostWinnersBanner" class="hidden bg-gradient-to-r from-yellow-400 via-amber-400 to-yellow-400 p-4 rounded-3xl border-4 border-white shadow-xl text-center animate-bounce">
+                <h3 class="text-2xl sm:text-3xl font-black text-amber-950">🏆 ¡TENEMOS BINGO! 🏆</h3>
+                <div id="hostWinnersList" class="flex flex-wrap justify-center gap-2 mt-2"></div>
+            </div>
+
+            <!-- Grid Principal de la Maestra -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <!-- Columna Izquierda: Operación Actual y Botón Cantar (7 cols) -->
+                <div class="lg:col-span-7 bg-white/95 p-5 sm:p-6 rounded-3xl shadow-xl border-4 border-white flex flex-col items-center justify-between">
+                    <div class="w-full flex justify-between items-center mb-2">
+                        <span class="bg-indigo-100 text-indigo-700 font-bold px-3 py-1 rounded-full text-sm">Operación Actual</span>
+                        <span id="hostProgressText" class="text-slate-500 font-bold text-sm">0 de 15 números</span>
+                    </div>
+
+                    <!-- Tarjeta Visual de la Operación -->
+                    <div id="hostCurrentOpCard" class="w-full my-3 bg-gradient-to-b from-sky-50 to-indigo-50 border-4 border-indigo-200 rounded-3xl p-5 text-center min-h-[240px] flex flex-col items-center justify-center">
+                        <div class="text-6xl mb-3">🎲</div>
+                        <p class="text-2xl font-bold text-indigo-800">¡Listos para empezar!</p>
+                        <p class="text-slate-500 mt-1">Presiona el botón verde para sacar la primera operación</p>
+                    </div>
+
+                    <!-- Botón Gigante para Sacar Operación -->
+                    <button id="btnDrawNext" onclick="drawNextOperation()" class="btn-toy w-full bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 text-white font-black text-2xl sm:text-3xl py-5 rounded-3xl border-4 border-emerald-200 shadow-lg flex items-center justify-center gap-3">
+                        <span>🎲 ¡Sacar Operación!</span>
+                    </button>
+                </div>
+
+                <!-- Columna Derecha: Historial y Jugadores (5 cols) -->
+                <div class="lg:col-span-5 flex flex-col gap-4">
+                    <!-- Historial de Operaciones Cantadas -->
+                    <div class="bg-white/95 p-4 rounded-3xl shadow-lg border-4 border-white">
+                        <h3 class="font-bold text-lg text-slate-700 mb-2 flex items-center gap-2">
+                            <span>📢</span> Operaciones Cantadas
+                        </h3>
+                        <div id="hostHistoryList" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
+                            <p class="text-slate-400 text-sm italic">Aún no se ha cantado ninguna...</p>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Niños Conectados -->
+                    <div class="bg-white/95 p-4 rounded-3xl shadow-lg border-4 border-white flex-1">
+                        <h3 class="font-bold text-lg text-slate-700 mb-2 flex items-center gap-2">
+                            <span>👧👦</span> Niños en la Sala
+                        </h3>
+                        <div id="hostPlayersList" class="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto p-1">
+                            <p class="text-slate-400 text-sm italic col-span-2">Esperando a que entren los niños...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PANTALLA 3: MODO NIÑO / JUGADOR -->
+        <section id="viewPlayer" class="hidden w-full max-w-xl flex flex-col gap-3 animate-pop">
+            <!-- Barra superior del niño -->
+            <div class="bg-white/95 px-4 py-2.5 rounded-3xl shadow-md border-4 border-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span id="playerAvatarDisplay" class="text-3xl">🦁</span>
+                    <div>
+                        <h2 id="playerNameDisplay" class="font-bold text-lg text-slate-800 leading-none">Jugador</h2>
+                        <span class="text-xs font-bold text-indigo-600">Sala: <span id="playerRoomDisplay">----</span></span>
+                    </div>
+                </div>
+                <div class="bg-amber-100 border-2 border-amber-300 px-3 py-1 rounded-2xl text-center">
+                    <span class="text-xs font-bold text-amber-800 block">Marcados</span>
+                    <span id="playerMarkedCount" class="text-lg font-black text-amber-600">0 / 9</span>
+                </div>
+            </div>
+
+            <!-- Pizarra de la Operación Cantada por la Maestra -->
+            <div id="playerOperationBoard" class="bg-gradient-to-b from-indigo-600 to-indigo-700 text-white p-4 rounded-3xl shadow-xl border-4 border-indigo-300 text-center">
+                <p class="text-indigo-200 text-xs font-bold uppercase tracking-wider mb-1">La maestra dice:</p>
+                <div id="playerCurrentOpContent" class="min-h-[115px] flex flex-col items-center justify-center">
+                    <p class="text-xl sm:text-2xl font-bold text-yellow-300">⏳ Esperando a la maestra...</p>
+                    <p class="text-sm text-indigo-100 mt-1">¡Prepárate para contar!</p>
+                </div>
+            </div>
+
+            <!-- Cartón de Bingo 3x3 -->
+            <div class="bg-white/95 p-4 sm:p-5 rounded-3xl shadow-xl border-4 border-white">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="font-bold text-slate-600 text-sm sm:text-base">👆 Toca el número correcto:</span>
+                    <span class="text-xs font-bold bg-sky-100 text-sky-700 px-2.5 py-1 rounded-full">Cartón 3×3</span>
+                </div>
+
+                <!-- Cuadrícula 3x3 -->
+                <div id="playerBingoGrid" class="grid grid-cols-3 gap-3 sm:gap-4 max-w-sm mx-auto">
+                    <!-- 9 casillas generadas por JS -->
+                </div>
+            </div>
+
+            <!-- Botón Gigante de ¡BINGO! -->
+            <button id="btnClaimBingo" onclick="claimBingo()" class="btn-toy btn-bingo-glow w-full bg-gradient-to-b from-green-400 to-green-600 text-white font-black text-3xl sm:text-4xl py-5 rounded-3xl border-4 border-green-200 shadow-xl tracking-wide flex items-center justify-center gap-3">
+                <span>🎉 ¡BINGO! 🎉</span>
+            </button>
+        </section>
+
+    </main>
+
+    <!-- MODAL / CAJA DE MENSAJES PERSONALIZADA (Sin alert/confirm) -->
+    <div id="customModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl border-4 border-indigo-200 animate-pop">
+            <div id="modalIcon" class="text-6xl mb-3">🌟</div>
+            <h3 id="modalTitle" class="text-2xl font-black text-slate-800 mb-2">Título</h3>
+            <p id="modalMessage" class="text-slate-600 font-medium text-lg mb-6">Mensaje aquí</p>
+            <div id="modalButtons" class="flex gap-3 justify-center">
+                <button onclick="closeModal()" class="btn-toy w-full bg-indigo-500 text-white font-bold py-3.5 rounded-2xl text-xl border-2 border-indigo-300">
+                    ¡Entendido!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIREBASE Y LÓGICA DEL JUEGO -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. CONFIGURACIÓN E INICIALIZACIÓN FIREBASE
+        // ==========================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'bingo-matematico-infantil';
+        const firebaseConfig = JSON.parse(__firebase_config);
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentUser = null;
+        let currentRole = null; // 'host' | 'player'
+        let currentRoomCode = null;
+        let unsubscribeRoom = null;
+        let unsubscribePlayers = null;
+
+        // Estado local del jugador
+        let playerCard = []; // Array de 9 números únicos (1..15)
+        let playerMarked = []; // Array de 9 booleanos
+        let selectedAvatar = '🦁';
+        let playerName = '';
+        let hasWonLocally = false;
+
+        // Estado local de la maestra
+        let hostRoomData = null;
+        let hostPlayersMap = {};
+
+        // Avatares divertidos para niños
+        const AVATARS = ['🦁', '🐼', '🐸', '🦊', '🦄', '🐶', '🐱', '🐵', '🐰', '🐯'];
+
+        // Íconos visuales para apoyar el conteo (frutas y estrellas)
+        const COUNTING_ITEMS = [
+            { emoji: '🍎', name: 'manzanas' },
+            { emoji: '⭐', name: 'estrellas' },
+            { emoji: '🍌', name: 'plátanos' },
+            { emoji: '🍓', name: 'fresas' },
+            { emoji: '🍊', name: 'naranjas' },
+            { emoji: '🎈', name: 'globos' }
+        ];
+
+        // ==========================================
+        // 2. MOTOR DE SONIDO (WEB AUDIO API)
+        // ==========================================
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        window.toggleSound = () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btnToggleSound').textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) playTone(523.25, 'sine', 0.15);
+        };
+
+        function playTone(freq, type = 'sine', duration = 0.2, delay = 0) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+                gain.gain.setValueAtTime(0.25, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration);
+            } catch (e) {
+                console.warn('Audio no disponible:', e);
+            }
+        }
+
+        function playPopSound() {
+            playTone(587.33, 'triangle', 0.12); // D5
+            playTone(880, 'sine', 0.15, 0.06);    // A5
+        }
+
+        function playNewOpSound() {
+            playTone(523.25, 'sine', 0.15, 0);    // C5
+            playTone(659.25, 'sine', 0.15, 0.12); // E5
+            playTone(783.99, 'sine', 0.25, 0.24); // G5
+        }
+
+        function playErrorSound() {
+            playTone(300, 'sawtooth', 0.18, 0);
+            playTone(240, 'sawtooth', 0.25, 0.15);
+        }
+
+        function playWinFanfare() {
+            const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+            const times = [0, 0.12, 0.24, 0.36, 0.52, 0.68];
+            notes.forEach((n, i) => playTone(n, 'triangle', 0.25, times[i]));
+        }
+
+        // ==========================================
+        // 3. GENERADOR DE OPERACIONES (1 AL 15)
+        // ==========================================
+        function generateOperationForAnswer(targetAnswer) {
+            const item = COUNTING_ITEMS[Math.floor(Math.random() * COUNTING_ITEMS.length)];
+            // Decidir si es suma o resta (si targetAnswer === 1, ambas funcionan; si es 15, suma es ideal)
+            const canSubtract = targetAnswer <= 10; // Restas con números pequeños (máximo 15 - something)
+            const isAddition = !canSubtract ? true : Math.random() < 0.6;
+
+            if (isAddition) {
+                // a + b = targetAnswer (donde a >= 1, b >= 0; si targetAnswer === 1 puede ser 1 + 0)
+                const minA = targetAnswer === 1 ? 1 : 1;
+                const maxA = targetAnswer === 1 ? 1 : targetAnswer - 1;
+                const a = Math.floor(Math.random() * (maxA - minA + 1)) + minA;
+                const b = targetAnswer - a;
+                return {
+                    answer: targetAnswer,
+                    type: 'add',
+                    a,
+                    b,
+                    text: `${a} + ${b}`,
+                    emoji: item.emoji,
+                    itemName: item.name
+                };
+            } else {
+                // a - b = targetAnswer (donde a <= 15, b >= 1)
+                const maxB = Math.min(5, 15 - targetAnswer);
+                const b = Math.floor(Math.random() * maxB) + 1;
+                const a = targetAnswer + b;
+                return {
+                    answer: targetAnswer,
+                    type: 'sub',
+                    a,
+                    b,
+                    text: `${a} - ${b}`,
+                    emoji: item.emoji,
+                    itemName: item.name
+                };
+            }
+        }
+
+        // Renderiza el apoyo visual (frutas/estrellas) para niños de 4-5 años
+        function renderVisualOperationHTML(op, isSmall = false) {
+            if (!op) return '';
+            const emojiSize = isSmall ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl';
+            const numSize = isSmall ? 'text-4xl sm:text-5xl' : 'text-5xl sm:text-6xl';
+
+            if (op.type === 'add') {
+                const groupA = op.emoji.repeat(op.a);
+                const groupB = op.emoji.repeat(op.b);
+                return `
+                    <div class="flex flex-col items-center">
+                        <div class="${numSize} font-black tracking-wider mb-2 drop-shadow-sm">
+                            ${op.a} <span class="text-amber-400">+</span> ${op.b} = <span class="underline decoration-dotted">?</span>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-center gap-2 bg-white/95 text-slate-800 px-3 py-2 rounded-2xl border-2 border-indigo-200 shadow-sm">
+                            <span class="${emojiSize} tracking-tighter leading-none">${groupA}</span>
+                            <span class="text-2xl font-black text-emerald-600 mx-1">+</span>
+                            <span class="${emojiSize} tracking-tighter leading-none">${groupB || '⭕'}</span>
+                        </div>
+                        <p class="text-xs sm:text-sm font-bold mt-1.5 opacity-90">¡Cuenta todas las ${op.itemName} juntas!</p>
+                    </div>
+                `;
+            } else {
+                // Para resta: mostramos el total 'a', con las últimas 'b' tachadas o atenuadas
+                const remaining = op.emoji.repeat(op.answer);
+                const crossed = Array(op.b).fill(`<span class="relative inline-block opacity-45 grayscale">${op.emoji}<span class="absolute inset-0 flex items-center justify-center text-rose-600 font-black text-xl">✖</span></span>`).join('');
+                return `
+                    <div class="flex flex-col items-center">
+                        <div class="${numSize} font-black tracking-wider mb-2 drop-shadow-sm">
+                            ${op.a} <span class="text-rose-400">-</span> ${op.b} = <span class="underline decoration-dotted">?</span>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-center gap-1 bg-white/95 text-slate-800 px-3 py-2 rounded-2xl border-2 border-rose-200 shadow-sm">
+                            <span class="${emojiSize} tracking-tighter leading-none">${remaining}</span>
+                            <span class="${emojiSize} tracking-tighter leading-none ml-1">${crossed}</span>
+                        </div>
+                        <p class="text-xs sm:text-sm font-bold mt-1.5 opacity-90">Tenías ${op.a} ${op.itemName} y quitamos ${op.b}. ¿Cuántas quedan?</p>
+                    </div>
+                `;
+            }
+        }
+
+        // ==========================================
+        // 4. NAVEGACIÓN Y UTILIDADES DE UI
+        // ==========================================
+        window.switchView = (viewId) => {
+            ['viewLoading', 'viewHome', 'viewPlayerSetup', 'viewHost', 'viewPlayer'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+
+            const btnLeave = document.getElementById('btnGoHome');
+            if (viewId === 'viewHost' || viewId === 'viewPlayer') {
+                btnLeave.classList.remove('hidden');
+            } else {
+                btnLeave.classList.add('hidden');
+            }
+        };
+
+        window.showModal = (icon, title, message, customButtonsHTML = null) => {
+            document.getElementById('modalIcon').textContent = icon;
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            const btnContainer = document.getElementById('modalButtons');
+            if (customButtonsHTML) {
+                btnContainer.innerHTML = customButtonsHTML;
+            } else {
+                btnContainer.innerHTML = `
+                    <button onclick="closeModal()" class="btn-toy w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3.5 rounded-2xl text-xl border-2 border-indigo-300">
+                        ¡Listo! 👍
+                    </button>
+                `;
+            }
+            document.getElementById('customModal').classList.remove('hidden');
+        };
+
+        window.closeModal = () => {
+            document.getElementById('customModal').classList.add('hidden');
+        };
+
+        window.confirmLeaveRoom = () => {
+            showModal(
+                '🚪',
+                '¿Quieres salir de la sala?',
+                'Si sales ahora dejarás la partida actual.',
+                `
+                <button onclick="closeModal()" class="btn-toy flex-1 bg-slate-200 text-slate-700 font-bold py-3 rounded-2xl text-lg">Quedarme</button>
+                <button onclick="leaveRoomConfirmed()" class="btn-toy flex-1 bg-rose-500 text-white font-bold py-3 rounded-2xl text-lg">Sí, salir</button>
+                `
+            );
+        };
+
+        window.leaveRoomConfirmed = () => {
+            closeModal();
+            if (unsubscribeRoom) unsubscribeRoom();
+            if (unsubscribePlayers) unsubscribePlayers();
+            currentRoomCode = null;
+            currentRole = null;
+            hasWonLocally = false;
+            switchView('viewHome');
+        };
+
+        function triggerConfetti() {
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 120,
+                    spread: 80,
+                    origin: { y: 0.6 }
+                });
+            }
+        }
+
+        // Inicializar selector de avatares en pantalla de niño
+        function initAvatarSelector() {
+            const container = document.getElementById('avatarSelector');
+            container.innerHTML = AVATARS.map(av => `
+                <button type="button" onclick="selectAvatar('${av}')" data-avatar="${av}"
+                    class="avatar-btn text-3xl p-2 rounded-2xl border-4 ${av === selectedAvatar ? 'border-emerald-500 bg-emerald-100 scale-105' : 'border-slate-200 bg-slate-50'} transition">
+                    ${av}
+                </button>
+            `).join('');
+        }
+
+        window.selectAvatar = (av) => {
+            selectedAvatar = av;
+            playPopSound();
+            document.querySelectorAll('.avatar-btn').forEach(btn => {
+                if (btn.dataset.avatar === av) {
+                    btn.className = 'avatar-btn text-3xl p-2 rounded-2xl border-4 border-emerald-500 bg-emerald-100 scale-105 transition';
+                } else {
+                    btn.className = 'avatar-btn text-3xl p-2 rounded-2xl border-4 border-slate-200 bg-slate-50 transition';
+                }
+            });
+        };
+
+        // ==========================================
+        // 5. MODO MAESTRA / ANFITRIÓN (FIRESTORE)
+        // ==========================================
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Sin I, O, 0, 1 para evitar confusiones
+            let code = '';
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        window.showHostSetup = async () => {
+            if (!currentUser) return;
+            initAudio();
+            playPopSound();
+
+            const code = generateRoomCode();
+            currentRole = 'host';
+            currentRoomCode = code;
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'bingo_rooms', code);
+            const initialData = {
+                roomCode: code,
+                hostId: currentUser.uid,
+                status: 'playing',
+                currentOperation: null,
+                calledNumbers: [],
+                calledHistory: [],
+                winners: [],
+                roundNumber: 1,
+                createdAt: Date.now()
+            };
+
+            try {
+                await setDoc(roomRef, initialData);
+                document.getElementById('hostRoomCodeDisplay').textContent = code;
+                switchView('viewHost');
+                listenToRoomAsHost(code);
+            } catch (err) {
+                console.error('Error creando sala:', err);
+                showModal('⚠️', 'Error de conexión', 'No pudimos crear la sala. Revisa tu internet e intenta de nuevo.');
+            }
+        };
+
+        function listenToRoomAsHost(code) {
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'bingo_rooms', code);
+            unsubscribeRoom = onSnapshot(roomRef, (snap) => {
+                if (!snap.exists()) return;
+                const data = snap.data();
+                const prevWinnersCount = hostRoomData?.winners?.length || 0;
+                hostRoomData = data;
+
+                // Actualizar operación actual en pantalla
+                const opCard = document.getElementById('hostCurrentOpCard');
+                if (data.currentOperation) {
+                    opCard.innerHTML = renderVisualOperationHTML(data.currentOperation, false);
+                } else {
+                    opCard.innerHTML = `
+                        <div class="text-6xl mb-3">🎲</div>
+                        <p class="text-2xl font-bold text-indigo-800">¡Nueva ronda lista!</p>
+                        <p class="text-slate-500 mt-1">Presiona el botón verde para sacar la primera operación</p>
+                    `;
+                }
+
+                // Progreso y estado del botón
+                const calledCount = (data.calledNumbers || []).length;
+                document.getElementById('hostProgressText').textContent = `${calledCount} de 15 números`;
+                const btnDraw = document.getElementById('btnDrawNext');
+                if (calledCount >= 15) {
+                    btnDraw.disabled = true;
+                    btnDraw.innerHTML = '<span>✅ ¡Todos los números cantados!</span>';
+                } else {
+                    btnDraw.disabled = false;
+                    btnDraw.innerHTML = '<span>🎲 ¡Sacar Operación!</span>';
+                }
+
+                // Historial de operaciones cantadas
+                const historyList = document.getElementById('hostHistoryList');
+                const history = data.calledHistory || [];
+                if (history.length === 0) {
+                    historyList.innerHTML = '<p class="text-slate-400 text-sm italic">Aún no se ha cantado ninguna...</p>';
+                } else {
+                    historyList.innerHTML = [...history].reverse().map((item, idx) => `
+                        <div class="px-3 py-1.5 rounded-2xl border-2 font-bold text-sm sm:text-base flex items-center gap-1.5 ${idx === 0 ? 'bg-amber-100 border-amber-400 text-amber-900 scale-105' : 'bg-slate-100 border-slate-200 text-slate-700'}">
+                            <span>${item.text}</span>
+                            <span class="bg-white px-2 py-0.5 rounded-lg text-indigo-700 font-black">= ${item.answer}</span>
+                        </div>
+                    `).join('');
+                }
+
+                // Ganadores en tiempo real
+                const winners = data.winners || [];
+                const winnersBanner = document.getElementById('hostWinnersBanner');
+                const winnersList = document.getElementById('hostWinnersList');
+                if (winners.length > 0) {
+                    winnersBanner.classList.remove('hidden');
+                    winnersList.innerHTML = winners.map(w => `
+                        <span class="bg-white text-amber-900 font-black px-4 py-1.5 rounded-full text-lg shadow border-2 border-amber-300">
+                            ${w.avatar || '🌟'} ${w.name}
+                        </span>
+                    `).join('');
+
+                    if (winners.length > prevWinnersCount) {
+                        playWinFanfare();
+                        triggerConfetti();
+                    }
+                } else {
+                    winnersBanner.classList.add('hidden');
+                }
+            }, (error) => {
+                console.error('Error escuchando sala (Host):', error);
+            });
+
+            // Escuchar jugadores conectados (Colección específica de la sala para aislamiento limpio)
+            const playersCol = collection(db, 'artifacts', appId, 'public', 'data', `bingo_players_${code}`);
+            unsubscribePlayers = onSnapshot(playersCol, (snapshot) => {
+                const players = [];
+                snapshot.forEach(docSnap => players.push(docSnap.data()));
+                // Ordenar en memoria por hora de unión
+                players.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+
+                document.getElementById('hostPlayerCount').textContent = `${players.length} / 40`;
+                const listEl = document.getElementById('hostPlayersList');
+                if (players.length === 0) {
+                    listEl.innerHTML = '<p class="text-slate-400 text-sm italic col-span-2">Esperando a que entren los niños...</p>';
+                } else {
+                    listEl.innerHTML = players.map(p => `
+                        <div class="flex items-center justify-between bg-slate-50 border-2 ${p.hasBingo ? 'border-amber-400 bg-amber-50' : 'border-slate-200'} px-3 py-2 rounded-2xl">
+                            <div class="flex items-center gap-2 truncate">
+                                <span class="text-2xl">${p.avatar || '🦁'}</span>
+                                <span class="font-bold text-slate-700 truncate text-sm">${p.name}</span>
+                            </div>
+                            <span class="text-xs font-black px-2 py-0.5 rounded-lg ${p.hasBingo ? 'bg-amber-400 text-amber-950' : 'bg-indigo-100 text-indigo-700'}">
+                                ${p.hasBingo ? '🏆 BINGO' : `${p.markedCount || 0}/9`}
+                            </span>
+                        </div>
+                    `).join('');
+                }
+            }, (error) => {
+                console.error('Error escuchando jugadores:', error);
+            });
+        }
+
+        window.drawNextOperation = async () => {
+            if (!currentUser || !hostRoomData || !currentRoomCode) return;
+            const called = hostRoomData.calledNumbers || [];
+            // Números disponibles del 1 al 15
+            const available = [];
+            for (let n = 1; n <= 15; n++) {
+                if (!called.includes(n)) available.push(n);
+            }
+
+            if (available.length === 0) return;
+
+            const chosenNumber = available[Math.floor(Math.random() * available.length)];
+            const newOp = generateOperationForAnswer(chosenNumber);
+
+            playNewOpSound();
+
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'bingo_rooms', currentRoomCode);
+            try {
+                await updateDoc(roomRef, {
+                    currentOperation: newOp,
+                    calledNumbers: [...called, chosenNumber],
+                    calledHistory: [...(hostRoomData.calledHistory || []), newOp]
+                });
+            } catch (err) {
+                console.error('Error cantando operación:', err);
+            }
+        };
+
+        window.resetGameByHost = async () => {
+            if (!currentUser || !currentRoomCode || !hostRoomData) return;
+            playPopSound();
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'bingo_rooms', currentRoomCode);
+            try {
+                await updateDoc(roomRef, {
+                    currentOperation: null,
+                    calledNumbers: [],
+                    calledHistory: [],
+                    winners: [],
+                    roundNumber: (hostRoomData.roundNumber || 1) + 1
+                });
+                showModal('🔄', '¡Nueva Partida Iniciada!', 'Los cartones de todos los niños se han renovado automáticamente.');
+            } catch (err) {
+                console.error('Error reiniciando partida:', err);
+            }
+        };
+
+        window.copyRoomCode = () => {
+            const code = currentRoomCode;
+            if (!code) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = code;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            playPopSound();
+            showModal('📋', `Código Copiado: ${code}`, 'Compártelo con los niños para que entren a tu sala.');
+        };
+
+        // ==========================================
+        // 6. MODO NIÑO / JUGADOR (FIRESTORE)
+        // ==========================================
+        window.showPlayerSetup = () => {
+            initAudio();
+            playPopSound();
+            initAvatarSelector();
+            switchView('viewPlayerSetup');
+        };
+
+        // Genera un cartón único de 3x3 (9 números distintos entre 1 y 15)
+        function generateBingoCard3x3() {
+            const pool = Array.from({ length: 15 }, (_, i) => i + 1);
+            for (let i = pool.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            return pool.slice(0, 9);
+        }
+
+        window.joinRoomAsPlayer = async () => {
+            if (!currentUser) return;
+            initAudio();
+
+            const rawCode = document.getElementById('inputRoomCode').value.trim().toUpperCase();
+            const rawName = document.getElementById('inputPlayerName').value.trim();
+
+            if (rawCode.length !== 4) {
+                playErrorSound();
+                showModal('🔢', 'Falta el código', 'Escribe las 4 letras o números de la sala de tu maestra.');
+                return;
+            }
+            if (!rawName) {
+                playErrorSound();
+                showModal('✏️', 'Falta tu nombre', 'Escribe tu nombre para que la maestra sepa quién eres.');
+                return;
+            }
+
+            const btnJoin = document.getElementById('btnJoinRoom');
+            btnJoin.disabled = true;
+            btnJoin.textContent = 'Entrando... ⏳';
+
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'bingo_rooms', rawCode);
+                const roomSnap = await getDoc(roomRef);
+
+                if (!roomSnap.exists()) {
+                    playErrorSound();
+                    showModal('🔍', 'Sala no encontrada', `No existe ninguna sala con el código "${rawCode}". Revisa las letras con tu maestra.`);
+                    btnJoin.disabled = false;
+                    btnJoin.textContent = '¡Entrar a Jugar! 🚀';
+                    return;
+                }
+
+                currentRole = 'player';
+                currentRoomCode = rawCode;
+                playerName = rawName;
+                playerCard = generateBingoCard3x3();
+                playerMarked = Array(9).fill(false);
+                hasWonLocally = false;
+
+                const roomData = roomSnap.data();
+
+                // Registrar jugador en Firestore
+                const playerRef = doc(db, 'artifacts', appId, 'public', 'data', `bingo_players_${rawCode}`, currentUser.uid);
+                await setDoc(playerRef, {
+                    uid: currentUser.uid,
+                    name: playerName,
+                    avatar: selectedAvatar,
+                    card: playerCard,
+                    markedCount: 0,
+                    hasBingo: false,
+                    roundNumber: roomData.roundNumber || 1,
+                    joinedAt: Date.now()
+                });
+
+                // Actualizar UI del jugador
+                document.getElementById('playerAvatarDisplay').textContent = selectedAvatar;
+                document.getElementById('playerNameDisplay').textContent = playerName;
+                document.getElementById('playerRoomDisplay').textContent = rawCode;
+                renderPlayerCard();
+                playNewOpSound();
+                switchView('viewPlayer');
+
+                listenToRoomAsPlayer(rawCode, roomData.roundNumber || 1);
+            } catch (err) {
+                console.error('Error al unirse a la sala:', err);
+                showModal('⚠️', 'Error al entrar', 'No pudimos conectarte a la sala. Intenta de nuevo.');
+            } finally {
+                btnJoin.disabled = false;
+                btnJoin.textContent = '¡Entrar a Jugar! 🚀';
+            }
+        };
+
+        let lastPlayerRound = 1;
+        let lastOpSignature = '';
+
+        function listenToRoomAsPlayer(code, initialRound) {
+            lastPlayerRound = initialRound;
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'bingo_rooms', code);
+
+            unsubscribeRoom = onSnapshot(roomRef, async (snap) => {
+                if (!snap.exists()) {
+                    showModal('🚪', 'Sala cerrada', 'La maestra ha cerrado esta sala.');
+                    leaveRoomConfirmed();
+                    return;
+                }
+
+                const data = snap.data();
+
+                // Si la maestra inició una nueva partida (roundNumber cambió), renovar cartón
+                if (data.roundNumber && data.roundNumber !== lastPlayerRound) {
+                    lastPlayerRound = data.roundNumber;
+                    playerCard = generateBingoCard3x3();
+                    playerMarked = Array(9).fill(false);
+                    hasWonLocally = false;
+                    lastOpSignature = '';
+                    renderPlayerCard();
+                    playNewOpSound();
+                    showModal('🔄', '¡Nuevo Cartón!', 'La maestra empezó una ronda nueva. ¡Aquí tienes tus nuevos números!');
+
+                    const playerRef = doc(db, 'artifacts', appId, 'public', 'data', `bingo_players_${code}`, currentUser.uid);
+                    await updateDoc(playerRef, {
+                        card: playerCard,
+                        markedCount: 0,
+                        hasBingo: false,
+                        roundNumber: data.roundNumber
+                    });
+                }
+
+                // Mostrar operación actual
+                const opContent = document.getElementById('playerCurrentOpContent');
+                if (data.currentOperation) {
+                    const sig = `${data.roundNumber}-${data.currentOperation.text}-${data.currentOperation.answer}`;
+                    if (sig !== lastOpSignature) {
+                        lastOpSignature = sig;
+                        playNewOpSound();
+                    }
+                    opContent.innerHTML = renderVisualOperationHTML(data.currentOperation, true);
+                } else {
+                    opContent.innerHTML = `
+                        <p class="text-xl sm:text-2xl font-bold text-yellow-300">⏳ Esperando a la maestra...</p>
+                        <p class="text-sm text-indigo-100 mt-1">¡Prepárate para contar!</p>
+                    `;
+                }
+            }, (error) => {
+                console.error('Error escuchando sala (Jugador):', error);
+            });
+        }
+
+        function renderPlayerCard() {
+            const grid = document.getElementById('playerBingoGrid');
+            const markedCount = playerMarked.filter(Boolean).length;
+            document.getElementById('playerMarkedCount').textContent = `${markedCount} / 9`;
+
+            grid.innerHTML = playerCard.map((num, idx) => {
+                const isMarked = playerMarked[idx];
+                return `
+                    <button type="button" onclick="toggleCardCell(${idx})"
+                        class="bingo-cell relative rounded-3xl border-4 ${isMarked ? 'marked text-amber-950' : 'bg-sky-50 hover:bg-sky-100 border-sky-300 text-indigo-900'} flex items-center justify-center font-black text-4xl sm:text-5xl select-none">
+                        <span>${num}</span>
+                        ${isMarked ? '<span class="absolute top-1.5 right-2 text-xl sm:text-2xl drop-shadow">⭐</span>' : ''}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        window.toggleCardCell = async (index) => {
+            if (!currentUser || !currentRoomCode) return;
+            initAudio();
+            playerMarked[index] = !playerMarked[index];
+            playPopSound();
+            renderPlayerCard();
+
+            const markedCount = playerMarked.filter(Boolean).length;
+            const playerRef = doc(db, 'artifacts', appId, 'public', 'data', `bingo_players_${currentRoomCode}`, currentUser.uid);
+            try {
+                await updateDoc(playerRef, { markedCount });
+            } catch (err) {
+                console.warn('No se pudo actualizar conteo:', err);
+            }
+        };
+
+        // Validación en tiempo real contra los números cantados en Firebase
+        window.claimBingo = async () => {
+            if (!currentUser || !currentRoomCode) return;
+            initAudio();
+
+            // 1. Verificar que el niño haya marcado las 9 casillas de su cartón
+            const allMarked = playerMarked.every(Boolean);
+            if (!allMarked) {
+                playErrorSound();
+                const remaining = playerMarked.filter(m => !m).length;
+                showModal('🤔', '¡Aún te faltan casillas!', `Tienes que resolver y marcar todos los números de tu cartón. Te faltan ${remaining}.`);
+                return;
+            }
+
+            const btnBingo = document.getElementById('btnClaimBingo');
+            btnBingo.disabled = true;
+
+            try {
+                // 2. Consultar los números realmente cantados por la maestra en Firebase
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'bingo_rooms', currentRoomCode);
+                const roomSnap = await getDoc(roomRef);
+                if (!roomSnap.exists()) return;
+
+                const roomData = roomSnap.data();
+                const calledNumbers = roomData.calledNumbers || [];
+
+                // Verificar si los 9 números del cartón ya salieron
+                const wrongNumbers = playerCard.filter(num => !calledNumbers.includes(num));
+
+                if (wrongNumbers.length > 0) {
+                    playErrorSound();
+                    showModal(
+                        '🧐',
+                        '¡Revisa tus cuentas!',
+                        `Algunos números que marcaste aún no han salido en las operaciones de la maestra (${wrongNumbers.join(', ')}). ¡Sigue jugando!`
+                    );
+                    btnBingo.disabled = false;
+                    return;
+                }
+
+                // 3. ¡BINGO VÁLIDO! Registrar victoria en la sala y en el perfil del jugador
+                playWinFanfare();
+                triggerConfetti();
+
+                if (!hasWonLocally) {
+                    hasWonLocally = true;
+                    const currentWinners = roomData.winners || [];
+                    const alreadyListed = currentWinners.some(w => w.uid === currentUser.uid);
+
+                    if (!alreadyListed) {
+                        await updateDoc(roomRef, {
+                            winners: [...currentWinners, {
+                                uid: currentUser.uid,
+                                name: playerName,
+                                avatar: selectedAvatar,
+                                time: Date.now()
+                            }]
+                        });
+                    }
+
+                    const playerRef = doc(db, 'artifacts', appId, 'public', 'data', `bingo_players_${currentRoomCode}`, currentUser.uid);
+                    await updateDoc(playerRef, { hasBingo: true });
+                }
+
+                showModal(
+                    '🏆',
+                    '¡FELICIDADES, GANASTE!',
+                    `¡Excelente trabajo resolviendo todas las sumas y restas, ${playerName}! 🎉`
+                );
+            } catch (err) {
+                console.error('Error validando Bingo:', err);
+                showModal('⚠️', 'Error de conexión', 'No pudimos verificar tu Bingo. Presiona el botón de nuevo.');
+            } finally {
+                btnBingo.disabled = false;
+            }
+        };
+
+        // ==========================================
+        // 7. AUTENTICACIÓN INICIAL OBLIGATORIA
+        // ==========================================
+        async function bootstrapApp() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+                switchView('viewHome');
+            } catch (error) {
+                console.error('Error de autenticación:', error);
+                document.getElementById('viewLoading').innerHTML = `
+                    <div class="text-5xl mb-3">😢</div>
+                    <h2 class="text-xl font-bold text-rose-600">Error al conectar</h2>
+                    <p class="text-slate-500 text-sm mt-1">Por favor recarga la página para intentarlo de nuevo.</p>
+                `;
+            }
+        }
+
+        bootstrapApp();
+    </script>
+</body>
+</html>
